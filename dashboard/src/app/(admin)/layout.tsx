@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex min-h-screen">
-      <SidebarNav adminName={profile.first_name ?? user.email ?? "Admin"} />
+      <SidebarNav userName={profile.first_name ?? user.email ?? "Admin"} isAdmin />
       <main className="flex-1 bg-background p-8">{children}</main>
     </div>
   );
