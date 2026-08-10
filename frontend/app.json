@@ -38,7 +38,8 @@
           }
         }
       ],
-      "./plugins/withAndroidResConfigs"
+      "./plugins/withAndroidResConfigs",
+      "./plugins/withReleaseSigning"
     ],
     "ios": {
       "supportsTablet": true,
