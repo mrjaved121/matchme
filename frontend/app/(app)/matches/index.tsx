@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { ScreenContainer } from "../../../components/ScreenContainer";
+import { AppHeader } from "../../../components/AppHeader";
 import { Button } from "../../../components/Button";
 import { ErrorState, LoadingState } from "../../../components/StateViews";
 import { useTheme } from "../../../theme/useTheme";
@@ -66,8 +67,9 @@ export default function ConnectionsScreen() {
 
   if (allMatches.length === 0) {
     return (
-      <ScreenContainer>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: theme.spacing.lg, paddingBottom: theme.spacing.xl }}>
+      <ScreenContainer padded={false}>
+        <AppHeader />
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: theme.spacing.lg, paddingBottom: theme.spacing.xl, paddingHorizontal: theme.spacing.screen }}>
           <View
             style={{
               width: 128,
@@ -98,10 +100,12 @@ export default function ConnectionsScreen() {
   }
 
   return (
-    <ScreenContainer>
+    <ScreenContainer padded={false}>
+      <AppHeader />
       <FlatList
         data={conversations}
         keyExtractor={(item) => item.matchId}
+        contentContainerStyle={{ paddingHorizontal: theme.spacing.screen }}
         ListHeaderComponent={
           <Header
             search={search}

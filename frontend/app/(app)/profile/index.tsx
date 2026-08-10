@@ -9,6 +9,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle } from "react-native-svg";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ScreenContainer } from "../../../components/ScreenContainer";
+import { AppHeader } from "../../../components/AppHeader";
 import { LoadingState } from "../../../components/StateViews";
 import { useTheme } from "../../../theme/useTheme";
 import { supabase } from "../../../lib/supabase";
@@ -16,7 +17,6 @@ import { useAuthStore } from "../../../store/authStore";
 import { publicPhotoUrl } from "../../../lib/photoUrl";
 import { calculateAge } from "../../../lib/discover";
 import { interestIcon } from "../../../lib/interestIcon";
-import { fetchUnreadNotificationCount } from "../../../lib/notifications";
 import { SAVE_ERROR_MESSAGE } from "../../../lib/errorMessages";
 
 const MAX_PHOTOS = 6;
@@ -90,12 +90,6 @@ export default function MyProfile() {
         interest_tags: data?.interest_tags ?? [],
       };
     },
-  });
-
-  const { data: unreadNotifications } = useQuery({
-    queryKey: ["notifications-unread", myId],
-    queryFn: () => fetchUnreadNotificationCount(myId),
-    refetchInterval: 30_000,
   });
 
   const { data: stats } = useQuery({
@@ -202,8 +196,12 @@ export default function MyProfile() {
   const primaryPhotoUri = photos && photos.length > 0 ? publicPhotoUrl(photos[0].storage_path) : null;
 
   return (
-    <ScreenContainer>
-      <ScrollView contentContainerStyle={{ paddingBottom: theme.spacing.xl }} showsVerticalScrollIndicator={false}>
+    <ScreenContainer padded={false}>
+      <AppHeader />
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: theme.spacing.screen, paddingBottom: theme.spacing.xl }}
+        showsVerticalScrollIndicator={false}
+      >
         <View
           style={{
             flexDirection: "row",
@@ -217,34 +215,6 @@ export default function MyProfile() {
             <IconPill icon="share-social-outline" label="Share" onPress={() => router.push("/(app)/profile/share")} />
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Pressable
-              onPress={() => router.push("/(app)/notifications")}
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                backgroundColor: theme.color.surfaceSecondary,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Ionicons name="notifications-outline" size={18} color={theme.color.textPrimary} />
-              {unreadNotifications ? (
-                <View
-                  style={{
-                    position: "absolute",
-                    top: 4,
-                    right: 4,
-                    width: 9,
-                    height: 9,
-                    borderRadius: 5,
-                    backgroundColor: theme.color.error,
-                    borderWidth: 1.5,
-                    borderColor: theme.color.surfaceSecondary,
-                  }}
-                />
-              ) : null}
-            </Pressable>
             <Pressable
               onPress={() => router.push("/(app)/my-likes")}
               style={{

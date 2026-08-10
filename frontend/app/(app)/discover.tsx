@@ -9,6 +9,7 @@ import { ErrorState, LoadingState, NoInternetState } from "../../components/Stat
 import { useIsOnline } from "../../lib/useIsOnline";
 import { SwipeCard, type SwipeCardHandle, type SwipeCardProfile } from "../../components/SwipeCard";
 import { SwipeToast, useSwipeToast } from "../../components/SwipeToast";
+import { AppHeader } from "../../components/AppHeader";
 import { useTheme } from "../../theme/useTheme";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
@@ -177,36 +178,14 @@ export default function Discover() {
 
   const visible = deck.slice(0, 3);
 
-  // Structure matches design/stitch_just_spark_ui_kit/discover/code.html: no
-  // header, no quick-access row — just the card (16px inset, 112px reserved
-  // at the bottom) with the 5 action buttons overlaid on top of it. The
-  // filter icon is the one addition beyond the literal export — nothing in
-  // the kit puts filter access anywhere reachable while actively swiping, so
-  // it's a minimal circular icon button matching the kit's own header-button
-  // style (e.g. the notification bell on Messages/Profile) rather than new
-  // chrome.
+  // Shares the same avatar/brand/messages header as Messages and Profile
+  // (see AppHeader) instead of the screen-specific filter-icon-only header
+  // this used to have. Discovery filters are still reachable from Settings,
+  // so nothing here was orphaned by dropping the standalone icon.
   return (
     <ScreenContainer padded={false}>
       <View style={{ flex: 1 }}>
-        <Pressable
-          onPress={() => router.push("/(app)/discovery-preferences")}
-          accessibilityRole="button"
-          accessibilityLabel="Discovery filters"
-          style={{
-            position: "absolute",
-            top: theme.spacing.md,
-            right: theme.spacing.md,
-            zIndex: 30,
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            backgroundColor: theme.color.surfaceSecondary,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Ionicons name="options-outline" size={20} color={theme.color.textPrimary} />
-        </Pressable>
+        <AppHeader />
 
         <SwipeToast message={toast.message} opacity={toast.opacity} />
 
