@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { Alert, Animated, Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -238,7 +238,9 @@ export default function Discover() {
 // White circle + tinted icon for every action except Like, which is the
 // export's one solid-fill button (bg-primary-container, white icon) — the
 // single action that matters gets the same "filled" treatment Button.tsx
-// gives its primary variant.
+// gives its primary variant. Scales down on press and springs back on
+// release so every tap reads as registered even before the toast/haptic
+// (or navigation, for Boost) catches up.
 function ActionButton({
   iconName,
   color,
@@ -255,26 +257,65 @@ function ActionButton({
   filled?: boolean;
 }) {
   const theme = useTheme();
+  const scale = useRef(new Animated.Value(1)).current;
+  const glowScale = useRef(new Animated.Value(0.6)).current;
+  const glowOpacity = useRef(new Animated.Value(0)).current;
+
+  function pressIn() {
+    Haptics.selectionAsync().catch(() => {});
+    Animated.spring(scale, { toValue: 0.85, useNativeDriver: true, speed: 50, bounciness: 0 }).start();
+    glowScale.setValue(0.6);
+    glowOpacity.setValue(0.35);
+    Animated.parallel([
+      Animated.timing(glowScale, { toValue: 1.7, duration: 380, useNativeDriver: true }),
+      Animated.timing(glowOpacity, { toValue: 0, duration: 380, useNativeDriver: true }),
+    ]).start();
+  }
+  function pressOut() {
+    // A quick overshoot past 1 before settling reads as a little "pop" on
+    // release, on top of the press-in dip -- two small motions instead of
+    // one flat scale, so every tap has some life to it.
+    Animated.sequence([
+      Animated.spring(scale, { toValue: 1.12, useNativeDriver: true, speed: 40, bounciness: 10 }),
+      Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 20, bounciness: 6 }),
+    ]).start();
+  }
+
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: filled ? color : theme.color.surface,
-        opacity: disabled ? 0.4 : 1,
-        shadowColor: filled ? color : "#000",
-        shadowOffset: { width: 0, height: filled ? 8 : 2 },
-        shadowOpacity: filled ? 0.3 : 0.12,
-        shadowRadius: filled ? 16 : 6,
-        elevation: 3,
-      }}
-    >
-      <Ionicons name={iconName} size={size * 0.42} color={filled ? "#FFFFFF" : color} />
+    <Pressable onPress={onPress} onPressIn={pressIn} onPressOut={pressOut} disabled={disabled}>
+      <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: filled ? "#FFFFFF" : color,
+            opacity: glowOpacity,
+            transform: [{ scale: glowScale }],
+          }}
+        />
+        <Animated.View
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: filled ? color : theme.color.surface,
+            opacity: disabled ? 0.4 : 1,
+            shadowColor: filled ? color : "#000",
+            shadowOffset: { width: 0, height: filled ? 8 : 2 },
+            shadowOpacity: filled ? 0.3 : 0.12,
+            shadowRadius: filled ? 16 : 6,
+            elevation: 3,
+            transform: [{ scale }],
+          }}
+        >
+          <Ionicons name={iconName} size={size * 0.42} color={filled ? "#FFFFFF" : color} />
+        </Animated.View>
+      </View>
     </Pressable>
   );
 }

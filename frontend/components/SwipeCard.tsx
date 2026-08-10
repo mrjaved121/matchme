@@ -1,10 +1,13 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Dimensions, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "../theme/useTheme";
+import { useAuthStore } from "../store/authStore";
+import { addFavorite, isFavorited, removeFavorite } from "../lib/favorites";
 import type { SwipeAction } from "../lib/discover";
 import { interestIcon } from "../lib/interestIcon";
 
@@ -45,6 +48,36 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
   const theme = useTheme();
   const position = useRef(new Animated.ValueXY()).current;
   const [photoIndex, setPhotoIndex] = useState(0);
+  const myId = useAuthStore((s) => s.session!.user.id);
+  const queryClient = useQueryClient();
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const favoriteScale = useRef(new Animated.Value(1)).current;
+  const infoScale = useRef(new Animated.Value(1)).current;
+
+  // Only the top card can actually be interacted with, so only it needs to
+  // know its favorited state -- the two cards stacked behind it don't fetch
+  // or render this until they become top.
+  const { data: favorited } = useQuery({
+    queryKey: ["is-favorited", myId, profile.id],
+    queryFn: () => isFavorited(myId, profile.id),
+    enabled: isTop,
+  });
+
+  async function toggleFavorite() {
+    if (favoriteBusy) return;
+    setFavoriteBusy(true);
+    try {
+      if (favorited) {
+        await removeFavorite(myId, profile.id);
+      } else {
+        await addFavorite(myId, profile.id);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["is-favorited", myId, profile.id] });
+      await queryClient.invalidateQueries({ queryKey: ["favorites", myId] });
+    } finally {
+      setFavoriteBusy(false);
+    }
+  }
 
   function flingOut(action: SwipeAction) {
     const target =
@@ -82,11 +115,35 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
       }
     });
 
+  // The favorite and info buttons are plain Views sitting inside the
+  // card's own GestureDetector, so without this the card's Tap would win
+  // the gesture arena and swallow every tap on them (they'd open the
+  // profile / cycle photos instead of doing their own thing). Each button
+  // gets its own Tap gesture on its own nested GestureDetector, and the
+  // card's tap below waits for both of those to fail before it claims the
+  // touch -- so a tap that lands on a button always goes to the button.
+  function pressAnim(value: Animated.Value, toValue: number) {
+    Animated.spring(value, { toValue, useNativeDriver: true, speed: 50, bounciness: 0 }).start();
+  }
+
+  const favoriteTap = Gesture.Tap()
+    .enabled(isTop && !favoriteBusy)
+    .onBegin(() => pressAnim(favoriteScale, 0.82))
+    .onFinalize(() => pressAnim(favoriteScale, 1))
+    .onEnd(() => toggleFavorite());
+
+  const infoTap = Gesture.Tap()
+    .enabled(isTop)
+    .onBegin(() => pressAnim(infoScale, 0.82))
+    .onFinalize(() => pressAnim(infoScale, 1))
+    .onEnd(() => onViewProfile?.());
+
   // A single-photo card has nothing to cycle to, so the tap would
   // otherwise do nothing at all -- open the full profile instead, same as
   // tapping the dedicated info button does for multi-photo cards.
   const tap = Gesture.Tap()
     .enabled(isTop)
+    .requireExternalGestureToFail(favoriteTap, infoTap)
     .onEnd((e) => {
       if (profile.photoUrls.length > 1) {
         setPhotoIndex((prev) => {
@@ -169,6 +226,14 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
       ) : null}
 
       {isTop ? (
+        <GestureDetector gesture={favoriteTap}>
+          <Animated.View style={[styles.favoriteButton, { opacity: favoriteBusy ? 0.5 : 1, transform: [{ scale: favoriteScale }] }]}>
+            <Ionicons name={favorited ? "bookmark" : "bookmark-outline"} size={18} color="#FFFFFF" />
+          </Animated.View>
+        </GestureDetector>
+      ) : null}
+
+      {isTop ? (
         <>
           <Animated.View style={[styles.stamp, styles.likeStamp, { opacity: likeOpacity }]}>
             <Text style={[styles.stampText, { color: theme.swipe.like, borderColor: theme.swipe.like }]}>LIKE</Text>
@@ -222,9 +287,11 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
             })}
           </View>
           {onViewProfile ? (
-            <Pressable onPress={onViewProfile} style={styles.infoButton}>
-              <Ionicons name="information-outline" size={18} color="#FFFFFF" />
-            </Pressable>
+            <GestureDetector gesture={infoTap}>
+              <Animated.View style={[styles.infoButton, { transform: [{ scale: infoScale }] }]}>
+                <Ionicons name="information-outline" size={18} color="#FFFFFF" />
+              </Animated.View>
+            </GestureDetector>
           ) : null}
         </View>
       </View>
@@ -305,6 +372,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.2)",
     marginLeft: 8,
+  },
+  favoriteButton: {
+    position: "absolute",
+    top: 18,
+    right: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.4)",
+    zIndex: 15,
   },
   subline: {
     fontSize: 14,
