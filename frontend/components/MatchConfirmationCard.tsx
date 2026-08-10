@@ -59,6 +59,7 @@ export function MatchConfirmationCard({
   otherName,
   isMutual,
   avatarSize = 104,
+  dismissLabel = "Keep Swiping 🔥",
   onSendMessage,
   onKeepSwiping,
 }: {
@@ -67,6 +68,9 @@ export function MatchConfirmationCard({
   otherName: string | null;
   isMutual: boolean;
   avatarSize?: number;
+  /** "Keep Swiping" only makes sense coming from the Discover deck --
+   * other hosts (e.g. viewing a profile directly) pass their own label. */
+  dismissLabel?: string;
   onSendMessage: () => void;
   onKeepSwiping: () => void;
 }) {
@@ -154,7 +158,7 @@ export function MatchConfirmationCard({
 
       <Animated.View style={{ width: "100%", gap: theme.spacing.sm, marginTop: theme.spacing.md, opacity: textOpacity }}>
         <Button label="Send a Message 💬" variant="primary" onPress={onSendMessage} />
-        <Button label="Keep Swiping 🔥" variant="ghost" onPress={onKeepSwiping} />
+        <Button label={dismissLabel} variant="ghost" onPress={onKeepSwiping} />
       </Animated.View>
     </View>
   );

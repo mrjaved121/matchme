@@ -16,11 +16,13 @@ export function MatchConfirmationModal({
   visible,
   matchId,
   mutual,
+  dismissLabel,
   onClose,
 }: {
   visible: boolean;
   matchId: string | null;
   mutual: boolean;
+  dismissLabel?: string;
   onClose: () => void;
 }) {
   const theme = useTheme();
@@ -107,6 +109,7 @@ export function MatchConfirmationModal({
                 otherName={otherName}
                 isMutual={mutual}
                 avatarSize={88}
+                dismissLabel={dismissLabel}
                 onSendMessage={sendMessage}
                 onKeepSwiping={onClose}
               />

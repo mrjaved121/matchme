@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -8,11 +8,12 @@ import { ScreenContainer } from "../../../components/ScreenContainer";
 import { Tag } from "../../../components/Tag";
 import { Button } from "../../../components/Button";
 import { LoadingState, ErrorState } from "../../../components/StateViews";
+import { MatchConfirmationModal } from "../../../components/MatchConfirmationModal";
 import { useTheme } from "../../../theme/useTheme";
 import { supabase } from "../../../lib/supabase";
 import { useAuthStore } from "../../../store/authStore";
 import { publicPhotoUrl } from "../../../lib/photoUrl";
-import { calculateAge, formatDistance, isRecentlyOnline } from "../../../lib/discover";
+import { calculateAge, formatDistance, isRecentlyOnline, recordSwipe } from "../../../lib/discover";
 import { LOOKING_FOR_OPTIONS } from "../../../lib/constants";
 import { interestIcon } from "../../../lib/interestIcon";
 import { addFavorite, isFavorited, removeFavorite } from "../../../lib/favorites";
@@ -47,6 +48,39 @@ export default function ViewProfile() {
   const myId = useAuthStore((s) => s.session!.user.id);
   const queryClient = useQueryClient();
   const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [messageBusy, setMessageBusy] = useState(false);
+  const [matchModal, setMatchModal] = useState<{ matchId: string; mutual: boolean } | null>(null);
+
+  // Liking someone already unlocks messaging even before they like back
+  // (see record_swipe / one_sided_like_unlocks_chat) -- "Send a Message"
+  // reuses an existing thread if there is one, or takes that one like
+  // itself so a new one opens.
+  async function handleMessage() {
+    if (messageBusy) return;
+    setMessageBusy(true);
+    try {
+      const { data: existingMatch } = await supabase
+        .from("matches")
+        .select("id")
+        .eq("status", "active")
+        .or(`and(user_a_id.eq.${myId},user_b_id.eq.${userId}),and(user_a_id.eq.${userId},user_b_id.eq.${myId})`)
+        .maybeSingle();
+
+      if (existingMatch) {
+        router.push({ pathname: "/(app)/matches/[matchId]", params: { matchId: existingMatch.id } });
+        return;
+      }
+
+      const result = await recordSwipe(userId, "like");
+      if (result.matched && result.match_id) {
+        setMatchModal({ matchId: result.match_id, mutual: result.mutual });
+      }
+    } catch {
+      Alert.alert("Couldn't send", "Please try again.");
+    } finally {
+      setMessageBusy(false);
+    }
+  }
 
   const { data: favorited } = useQuery({
     queryKey: ["is-favorited", myId, userId],
@@ -245,6 +279,14 @@ export default function ViewProfile() {
             </Text>
           ) : null}
 
+          <Button
+            label="Send a Message 💬"
+            onPress={handleMessage}
+            loading={messageBusy}
+            fullWidth
+            style={{ marginTop: theme.spacing.md }}
+          />
+
           {target.bio ? (
             <Section title="About">
               <Text style={[theme.typography.body, { color: theme.color.textPrimary }]}>{target.bio}</Text>
@@ -299,6 +341,14 @@ export default function ViewProfile() {
           />
         </View>
       </ScrollView>
+
+      <MatchConfirmationModal
+        visible={matchModal !== null}
+        matchId={matchModal?.matchId ?? null}
+        mutual={matchModal?.mutual ?? true}
+        dismissLabel="Keep Browsing"
+        onClose={() => setMatchModal(null)}
+      />
     </ScreenContainer>
   );
 }
