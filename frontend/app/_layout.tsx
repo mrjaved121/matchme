@@ -81,6 +81,7 @@ export default function RootLayout() {
               <Stack.Screen name="account-created" />
               <Stack.Screen name="permissions-location" />
               <Stack.Screen name="permissions-notifications" />
+              <Stack.Screen name="matchmaker/[code]" />
               <Stack.Screen name="(app)" />
             </Stack>
           </QueryClientProvider>

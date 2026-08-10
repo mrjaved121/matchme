@@ -25,6 +25,19 @@ export async function fetchDiscoverCandidates(limit = 15): Promise<DiscoverCandi
   return data ?? [];
 }
 
+const CANDIDATE_COLUMNS =
+  "id, first_name, bio, birthdate, city, job_title, interest_tags, is_verified, latitude, longitude, last_active_at, show_age, show_distance, love_language, created_at";
+
+/** Fetches specific profiles by id in DiscoverCandidate shape -- used to
+ * pull in a Matchmaker-recommended profile that falls outside the normal
+ * discover_candidates() radius/filters but was still specifically
+ * hand-picked by a friend. */
+export async function fetchProfilesByIds(ids: string[]): Promise<DiscoverCandidate[]> {
+  if (ids.length === 0) return [];
+  const { data } = await supabase.from("profiles").select(CANDIDATE_COLUMNS).in("id", ids);
+  return (data ?? []) as unknown as DiscoverCandidate[];
+}
+
 export type MySnapshot = {
   interest_tags: string[];
   city: string | null;

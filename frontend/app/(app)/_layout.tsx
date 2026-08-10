@@ -25,7 +25,9 @@ export default function AppLayout() {
   const profile = useAuthStore((s) => s.profile);
   const theme = useTheme();
 
-  if (!session) {
+  // Anonymous Matchmaker-guest sessions (see app/matchmaker/[code].tsx)
+  // must never unlock the real tabbed app.
+  if (!session || session.user.is_anonymous) {
     return <Redirect href="/sign-in" />;
   }
 
@@ -108,6 +110,7 @@ function AppTabs({ userId, theme }: { userId: string; theme: ReturnType<typeof u
       <Tabs.Screen name="discovery-preferences" options={{ href: null }} />
       <Tabs.Screen name="out-of-likes" options={{ href: null }} />
       <Tabs.Screen name="invite-friends" options={{ href: null }} />
+      <Tabs.Screen name="matchmaker" options={{ href: null }} />
       <Tabs.Screen name="favorites" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen name="my-likes" options={{ href: null }} />

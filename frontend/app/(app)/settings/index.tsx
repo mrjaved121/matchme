@@ -37,6 +37,7 @@ const NAV_ROUTES = {
   subscription: "/(app)/settings/subscription",
   help: "/(app)/settings/help",
   inviteFriends: "/(app)/invite-friends",
+  matchmaker: "/(app)/matchmaker",
 } as const;
 
 export default function Settings() {
@@ -216,6 +217,7 @@ export default function Settings() {
 
         <Section title="Subscription & Support" icon="star-outline">
           <NavRow label="Invite Friends — get free Gold" onPress={() => router.push(NAV_ROUTES.inviteFriends)} />
+          <NavRow label="Matchmaker — get a friend's opinion" onPress={() => router.push(NAV_ROUTES.matchmaker)} />
           <NavRow label="Manage Subscription" onPress={() => router.push(NAV_ROUTES.subscription)} />
           <NavRow label="Help & Support" onPress={() => router.push(NAV_ROUTES.help)} isLast />
         </Section>

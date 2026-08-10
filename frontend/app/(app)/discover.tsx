@@ -15,6 +15,7 @@ import { useTheme } from "../../theme/useTheme";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
 import { publicPhotoUrl } from "../../lib/photoUrl";
+import { fetchMatchmakerRecommendationsForMe } from "../../lib/matchmaker";
 import {
   applyAdvancedFilters,
   calculateAge,
@@ -22,6 +23,7 @@ import {
   computeCompatibility,
   fetchDiscoverCandidates,
   fetchMySnapshot,
+  fetchProfilesByIds,
   formatDistance,
   isRecentlyOnline,
   recordSwipe,
@@ -51,8 +53,22 @@ export default function Discover() {
     setDeck(null);
     setLastSwiped(null);
     try {
-      const [rawCandidates, me] = await Promise.all([fetchDiscoverCandidates(20), fetchMySnapshot(myId)]);
-      const candidates = applyAdvancedFilters(me, rawCandidates);
+      const [rawCandidates, me, picks] = await Promise.all([
+        fetchDiscoverCandidates(20),
+        fetchMySnapshot(myId),
+        fetchMatchmakerRecommendationsForMe().catch(() => []),
+      ]);
+      let candidates = applyAdvancedFilters(me, rawCandidates);
+
+      // A friend's pick may fall outside the normal deck (different radius,
+      // filters, etc.) but was still specifically hand-picked, so it's
+      // pulled in and pinned to the front regardless.
+      const recommenderByCandidateId = new Map(picks.map((p) => [p.candidateId, p.recommenderName]));
+      const missingIds = picks.map((p) => p.candidateId).filter((id) => !candidates.some((c) => c.id === id));
+      if (missingIds.length > 0) {
+        candidates = [...(await fetchProfilesByIds(missingIds)), ...candidates];
+      }
+
       const ids = candidates.map((c) => c.id);
       const { data: photos } =
         ids.length > 0
@@ -66,22 +82,24 @@ export default function Discover() {
         photosByProfile.set(p.profile_id, list);
       }
 
-      setDeck(
-        candidates.map((c) => ({
-          id: c.id,
-          first_name: c.first_name,
-          bio: c.bio,
-          age: c.show_age && c.birthdate ? calculateAge(c.birthdate) : null,
-          distanceLabel: c.show_distance ? formatDistance(me, c) : null,
-          job_title: c.job_title,
-          loveLanguage: c.love_language,
-          interest_tags: c.interest_tags ?? [],
-          is_verified: c.is_verified,
-          isOnline: isRecentlyOnline(c.last_active_at),
-          matchScore: computeCompatibility(me, c),
-          photoUrls: photosByProfile.get(c.id) ?? [],
-        })),
-      );
+      const mapped = candidates.map((c) => ({
+        id: c.id,
+        first_name: c.first_name,
+        bio: c.bio,
+        age: c.show_age && c.birthdate ? calculateAge(c.birthdate) : null,
+        distanceLabel: c.show_distance ? formatDistance(me, c) : null,
+        job_title: c.job_title,
+        loveLanguage: c.love_language,
+        interest_tags: c.interest_tags ?? [],
+        is_verified: c.is_verified,
+        isOnline: isRecentlyOnline(c.last_active_at),
+        matchScore: computeCompatibility(me, c),
+        photoUrls: photosByProfile.get(c.id) ?? [],
+        recommendedBy: recommenderByCandidateId.get(c.id) ?? null,
+      }));
+
+      mapped.sort((a, b) => (a.recommendedBy ? 0 : 1) - (b.recommendedBy ? 0 : 1));
+      setDeck(mapped);
     } catch {
       setError(true);
     }

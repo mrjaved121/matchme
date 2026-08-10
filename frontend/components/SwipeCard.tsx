@@ -32,6 +32,9 @@ export type SwipeCardProfile = {
   isOnline: boolean;
   matchScore: number;
   photoUrls: string[];
+  /** Set when a friend recommended this profile via Matchmaker -- shows a
+   * badge and pins the card to the top of the deck (see discover.tsx). */
+  recommendedBy?: string | null;
 };
 
 type Props = {
@@ -225,6 +228,15 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
         </View>
       ) : null}
 
+      {profile.recommendedBy ? (
+        <View style={styles.matchmakerBadge}>
+          <Ionicons name="people" size={13} color="#FFFFFF" />
+          <Text style={styles.matchmakerBadgeText} numberOfLines={1}>
+            {profile.recommendedBy} recommended this profile for you
+          </Text>
+        </View>
+      ) : null}
+
       {isTop ? (
         <GestureDetector gesture={favoriteTap}>
           <Animated.View style={[styles.favoriteButton, { opacity: favoriteBusy ? 0.5 : 1, transform: [{ scale: favoriteScale }] }]}>
@@ -384,6 +396,26 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(0,0,0,0.4)",
     zIndex: 15,
+  },
+  matchmakerBadge: {
+    position: "absolute",
+    top: 18,
+    left: 12,
+    right: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#1DB954",
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    zIndex: 15,
+  },
+  matchmakerBadgeText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 11,
+    flexShrink: 1,
   },
   subline: {
     fontSize: 14,
