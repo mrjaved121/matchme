@@ -10,6 +10,7 @@ import { useIsOnline } from "../../lib/useIsOnline";
 import { SwipeCard, type SwipeCardHandle, type SwipeCardProfile } from "../../components/SwipeCard";
 import { SwipeToast, useSwipeToast } from "../../components/SwipeToast";
 import { AppHeader } from "../../components/AppHeader";
+import { MatchConfirmationModal } from "../../components/MatchConfirmationModal";
 import { useTheme } from "../../theme/useTheme";
 import { supabase } from "../../lib/supabase";
 import { useAuthStore } from "../../store/authStore";
@@ -43,6 +44,7 @@ export default function Discover() {
   const [lastSwiped, setLastSwiped] = useState<SwipeCardProfile | null>(null);
   const rewindsUsed = useRef(0);
   const toast = useSwipeToast();
+  const [matchModal, setMatchModal] = useState<{ matchId: string; mutual: boolean } | null>(null);
 
   const load = useCallback(async () => {
     setError(false);
@@ -110,11 +112,7 @@ export default function Discover() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       }
       if (result.matched && result.match_id) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        router.push({
-          pathname: "/(app)/match-confirmation/[matchId]",
-          params: { matchId: result.match_id, mutual: result.mutual ? "1" : "0" },
-        });
+        setMatchModal({ matchId: result.match_id, mutual: result.mutual });
       }
     } catch (e) {
       // The card already flew off-screen visually; since the swipe was never
@@ -230,6 +228,13 @@ export default function Discover() {
             <ActionButton iconName="flash" color={theme.swipe.boost} size={48} onPress={() => router.push("/(app)/boost")} />
           </View>
         ) : null}
+
+        <MatchConfirmationModal
+          visible={matchModal !== null}
+          matchId={matchModal?.matchId ?? null}
+          mutual={matchModal?.mutual ?? true}
+          onClose={() => setMatchModal(null)}
+        />
       </View>
     </ScreenContainer>
   );
