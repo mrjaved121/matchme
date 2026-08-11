@@ -147,6 +147,11 @@ export default function Welcome() {
                 <Text style={[theme.typography.label, { color: theme.color.primary }]}>Log in</Text>
               </Pressable>
             </View>
+            <Pressable onPress={() => router.push("/browse")} style={{ alignItems: "center", paddingTop: theme.spacing.xs }}>
+              <Text style={[theme.typography.body, { color: theme.color.textSecondary, textDecorationLine: "underline" }]}>
+                Just want to look around? Browse without an account
+              </Text>
+            </Pressable>
           </View>
         </View>
       </View>

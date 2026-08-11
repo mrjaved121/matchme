@@ -25,6 +25,14 @@ export async function fetchDiscoverCandidates(limit = 15): Promise<DiscoverCandi
   return data ?? [];
 }
 
+/** For guest browsing (see app/browse.tsx) -- an unfiltered random sample
+ * since there's no profile to personalize against. */
+export async function fetchPreviewCandidates(limit = 10): Promise<DiscoverCandidate[]> {
+  const { data, error } = await supabase.rpc("preview_candidates", { p_limit: limit });
+  if (error) throw error;
+  return data ?? [];
+}
+
 const CANDIDATE_COLUMNS =
   "id, first_name, bio, birthdate, city, job_title, interest_tags, is_verified, latitude, longitude, last_active_at, show_age, show_distance, love_language, created_at";
 

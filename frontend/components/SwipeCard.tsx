@@ -42,10 +42,16 @@ type Props = {
   isTop: boolean;
   onSwiped: (action: SwipeAction) => void;
   onViewProfile?: () => void;
+  /** Set by guest-preview hosts (see app/browse.tsx) in place of
+   * onViewProfile and the built-in favorite toggle -- a guest has no
+   * profiles row, so favoriting would hit a foreign-key violation and
+   * viewing a full profile isn't part of the free preview. Anything
+   * beyond the card itself routes here instead. */
+  guestGate?: () => void;
 };
 
 export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
-  { profile, isTop, onSwiped, onViewProfile },
+  { profile, isTop, onSwiped, onViewProfile, guestGate },
   ref,
 ) {
   const theme = useTheme();
@@ -59,11 +65,12 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
 
   // Only the top card can actually be interacted with, so only it needs to
   // know its favorited state -- the two cards stacked behind it don't fetch
-  // or render this until they become top.
+  // or render this until they become top. Skipped entirely in guest
+  // preview mode: there's no profiles row to look up a favorite against.
   const { data: favorited } = useQuery({
     queryKey: ["is-favorited", myId, profile.id],
     queryFn: () => isFavorited(myId, profile.id),
-    enabled: isTop,
+    enabled: isTop && !guestGate,
   });
 
   async function toggleFavorite() {
@@ -133,13 +140,13 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
     .enabled(isTop && !favoriteBusy)
     .onBegin(() => pressAnim(favoriteScale, 0.82))
     .onFinalize(() => pressAnim(favoriteScale, 1))
-    .onEnd(() => toggleFavorite());
+    .onEnd(() => (guestGate ? guestGate() : toggleFavorite()));
 
   const infoTap = Gesture.Tap()
     .enabled(isTop)
     .onBegin(() => pressAnim(infoScale, 0.82))
     .onFinalize(() => pressAnim(infoScale, 1))
-    .onEnd(() => onViewProfile?.());
+    .onEnd(() => (guestGate ? guestGate() : onViewProfile?.()));
 
   // A single-photo card has nothing to cycle to, so the tap would
   // otherwise do nothing at all -- open the full profile instead, same as
@@ -154,6 +161,8 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
           const next = goingBack ? prev - 1 : prev + 1;
           return Math.max(0, Math.min(profile.photoUrls.length - 1, next));
         });
+      } else if (guestGate) {
+        guestGate();
       } else {
         onViewProfile?.();
       }
@@ -298,7 +307,7 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
               );
             })}
           </View>
-          {onViewProfile ? (
+          {onViewProfile || guestGate ? (
             <GestureDetector gesture={infoTap}>
               <Animated.View style={[styles.infoButton, { transform: [{ scale: infoScale }] }]}>
                 <Ionicons name="information-outline" size={18} color="#FFFFFF" />
