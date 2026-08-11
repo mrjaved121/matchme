@@ -31,3 +31,6 @@ backend/.env
 # misc
 .DS_Store
 *.log
+
+# manually-exported build artifacts (real APK/AAB outputs, not source)
+/release-builds/

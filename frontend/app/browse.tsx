@@ -14,7 +14,7 @@ import { calculateAge, fetchPreviewCandidates, formatDistance, isRecentlyOnline,
 
 const PREVIEW_CAP = 10;
 
-type Stage = "loading" | "ready" | "load-error";
+type Stage = "confirm" | "loading" | "ready" | "load-error";
 
 // The "check the app before you commit" path off Welcome -- distinct from
 // Matchmaker's guest flow (that one recommends matches FOR an existing
@@ -27,24 +27,30 @@ export default function Browse() {
   const theme = useTheme();
   const session = useAuthStore((s) => s.session);
 
-  const [stage, setStage] = useState<Stage>("loading");
+  // A real account landing here skips straight to "loading" so the
+  // redirect effect below fires immediately with no flash of the confirm
+  // screen. An already-anonymous session (e.g. coming back to this
+  // screen) also skips it -- no need to re-confirm what's already true.
+  // Everyone else sees an explicit "Continue as Guest" tap before
+  // anything happens, instead of a network call firing silently the
+  // moment this screen appears.
+  const [stage, setStage] = useState<Stage>(session ? "loading" : "confirm");
   const [deck, setDeck] = useState<SwipeCardProfile[]>([]);
   const [seenCount, setSeenCount] = useState(0);
   const [gateVisible, setGateVisible] = useState(false);
   const topCardRef = useRef<SwipeCardHandle>(null);
 
   useEffect(() => {
+    if (session && !session.user.is_anonymous) {
+      router.replace("/(app)/discover");
+    }
+  }, [session]);
+
+  useEffect(() => {
+    if (stage !== "loading") return;
     let cancelled = false;
 
-    async function init() {
-      // Already a real account somehow landing here -- guest preview
-      // doesn't apply, send them to the real deck.
-      if (session && !session.user.is_anonymous) {
-        router.replace("/(app)/discover");
-        return;
-      }
-
-      setStage("loading");
+    async function load() {
       try {
         if (!session) {
           const { error } = await supabase.auth.signInAnonymously();
@@ -93,14 +99,19 @@ export default function Browse() {
       }
     }
 
-    init();
+    load();
     return () => {
       cancelled = true;
     };
-    // Runs once on mount; re-checking `session` on every change would
-    // re-trigger this right after signInAnonymously's own update.
+    // Deliberately keyed on `stage` alone, not `session` -- re-checking
+    // session on every change would re-trigger this right after
+    // signInAnonymously's own update fires.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [stage]);
+
+  function startBrowsing() {
+    setStage("loading");
+  }
 
   function goSignUp() {
     router.push({ pathname: "/sign-in", params: { mode: "signup" } });
@@ -112,6 +123,24 @@ export default function Browse() {
     if (action !== "pass") {
       setGateVisible(true);
     }
+  }
+
+  if (stage === "confirm") {
+    return (
+      <ScreenContainer>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: theme.spacing.md }}>
+          <Ionicons name="eye-outline" size={40} color={theme.color.primary} />
+          <Text style={[theme.typography.title, { color: theme.color.textPrimary, textAlign: "center" }]}>
+            Ready to look around?
+          </Text>
+          <Text style={[theme.typography.body, { color: theme.color.textSecondary, textAlign: "center" }]}>
+            Browse up to {PREVIEW_CAP} profiles free, no account needed. You can create one anytime to like, message,
+            or see more.
+          </Text>
+          <Button label="Continue as Guest" onPress={startBrowsing} fullWidth style={{ marginTop: theme.spacing.sm }} />
+        </View>
+      </ScreenContainer>
+    );
   }
 
   if (stage === "loading") {
